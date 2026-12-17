@@ -1,0 +1,11 @@
+[package]
+name = "qwen-fast"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Launcher for Qwen3.5-9B with DFlash2 speculative decoding on llama.cpp"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

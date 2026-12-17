@@ -1,0 +1,5 @@
+/target
+/qwen-fast
+*.gguf
+*.part
+api-key

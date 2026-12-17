@@ -1,0 +1,41 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-unknown-linux-musl
+      - run: cargo build --release --target x86_64-unknown-linux-musl
+      - run: cp target/x86_64-unknown-linux-musl/release/qwen-fast qwen-fast-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: qwen-fast-linux-x86_64
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+      - run: cp target/release/qwen-fast qwen-fast-macos-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: qwen-fast-macos-arm64
+  publish:
+    needs: [linux, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" qwen-fast-linux-x86_64 qwen-fast-macos-arm64 --repo "$GITHUB_REPOSITORY" --title "qwen-fast $GITHUB_REF_NAME" --notes "Linux (x86_64, NVIDIA) and macOS (Apple Silicon). Install steps are in the README."
+        env:
+          GH_TOKEN: ${{ github.token }}

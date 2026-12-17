@@ -1,0 +1,35 @@
+name: mac-test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: cargo build --release
+      - name: Setup
+        run: ./target/release/qwen-fast --setup 2>&1 | tr '\r' '\n' | grep -v '%$'
+      - name: Setup again
+        run: ./target/release/qwen-fast --setup
+      - name: Ask the model
+        run: |
+          sysctl hw.memsize machdep.cpu.brand_string
+          ./target/release/qwen-fast -ngl 0 -ngld 0 -c 2048 --no-warmup > server.log 2>&1 &
+          for i in $(seq 120); do
+            curl -sf http://127.0.0.1:8080/health > /dev/null && break
+            sleep 2
+          done
+          curl -sSf -m 600 http://127.0.0.1:8080/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"user","content":"Say hello."}],"max_tokens":24}' | tee answer.json
+          jq -e '.timings.predicted_n > 0 and .timings.draft_n > 0' answer.json
+      - name: Server log
+        if: always()
+        run: tail -n 80 server.log
