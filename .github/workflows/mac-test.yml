@@ -30,6 +30,20 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"messages":[{"role":"user","content":"Say hello."}],"max_tokens":24}' | tee answer.json
           jq -e '.timings.predicted_n > 0 and .timings.draft_n > 0' answer.json
+          kill %1
+          wait %1 || true
+      - name: Ask the model on Metal with default settings
+        if: always()
+        run: |
+          ./target/release/qwen-fast > metal.log 2>&1 &
+          for i in $(seq 120); do
+            curl -sf http://127.0.0.1:8080/health > /dev/null && break
+            sleep 2
+          done
+          curl -sSf -m 400 http://127.0.0.1:8080/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"user","content":"What is 17*23? Show the steps."}],"max_tokens":600}' | tee metal.json
+          jq -e '.timings.predicted_n > 0 and .timings.draft_n_accepted > 0' metal.json
       - name: Server log
         if: always()
-        run: tail -n 80 server.log
+        run: tail -n 60 server.log; echo; echo METAL; tail -n 150 metal.log
